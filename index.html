@@ -214,7 +214,7 @@ th{color:var(--muted);font-weight:600}
 
 <script>
 const $=id=>document.getElementById(id);
-const KEY='worklog_v1',NKEY='worklog_names_v1',TKEY='worklog_theme';
+const KEY='worklog_v1',NKEY='worklog_names_v1',TKEY='worklog_theme',DKEY='worklog_draft_v1';
 let data=[];try{data=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){data=[]}
 let names={};try{names=JSON.parse(localStorage.getItem(NKEY)||'{}')||{}}catch(e){names={}}
 let capturedLocations={start:null,end:null};
@@ -283,13 +283,38 @@ tick();setInterval(tick,1000);
 function renderCategories(){
  $('categories').innerHTML=categories.map(c=>`<button type="button" class="chip cat ${selectedCategory===c.id?'on':''}" onclick="chooseCategory('${c.id}')"><b>${c.idn}</b><span class="zh">${c.zh}</span><small>${c.py}</small><small>${c.meaning}</small></button>`).join('');
 }
-function chooseCategory(id){selectedCategory=id;renderCategories()}
+function chooseCategory(id){selectedCategory=id;renderCategories();saveDraft()}
 function mins(t){if(!t)return 0;let [h,m]=t.split(':').map(Number);return h*60+m}
 function hours(e){if(e.status==='libur'||e.status==='izin')return 0;let a=mins(e.start),b=mins(e.end);if(b<=a)b+=1440;return Math.max(0,b-a-(Number(e.break)||0))/60}
 function fmt(n){return (Math.round(n*100)/100).toLocaleString('id-ID',{maximumFractionDigits:2})}
 function save(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+/* Draf absen: tersimpan otomatis supaya tidak hilang saat pindah aplikasi / Chrome ditutup */
+function saveDraft(){
+ try{
+  const d={date:$('date').value,start:$('start').value,end:$('end').value,breakH:$('breakH').value,breakM:$('breakM').value,cat:selectedCategory,loc:capturedLocations,st:dayStatus};
+  if(d.start||d.end||d.cat||d.loc.start||d.loc.end||d.st!=='work')localStorage.setItem(DKEY,JSON.stringify(d));
+  else localStorage.removeItem(DKEY);
+ }catch(e){}
+}
+function restoreDraft(){
+ try{
+  const d=JSON.parse(localStorage.getItem(DKEY)||'null');if(!d)return;
+  if(d.date)$('date').value=d.date;
+  $('start').value=d.start||'';$('end').value=d.end||'';
+  if(d.breakH!=null&&d.breakH!=='')$('breakH').value=d.breakH;
+  if(d.breakM!=null&&d.breakM!=='')$('breakM').value=d.breakM;
+  selectedCategory=d.cat||'';
+  capturedLocations=d.loc||{start:null,end:null};
+  for(const w of ['start','end']){const c=capturedLocations[w];if(c)$(w+'Location').textContent=`Koordinat: ${c.lat}, ${c.lon} (akurasi ±${c.accuracy} m)`}
+  setDayStatus(d.st||'work');
+  $('gpsState').textContent=d.start&&!d.end?'Draf dipulihkan: sudah absen masuk, belum absen pulang.':'Draf dipulihkan. Tekan Simpan absensi bila sudah lengkap.';
+ }catch(e){}
+}
 function syncTimes(){$('startBtnTime').textContent=$('start').value||'belum diambil';$('endBtnTime').textContent=$('end').value||'belum diambil'}
-$('start').addEventListener('input',syncTimes);$('end').addEventListener('input',syncTimes);
+$('start').addEventListener('input',()=>{syncTimes();saveDraft()});$('end').addEventListener('input',()=>{syncTimes();saveDraft()});
+['date','breakH','breakM'].forEach(id=>$(id).addEventListener('input',saveDraft));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveDraft()});
+window.addEventListener('pagehide',saveDraft);
 
 function captureLocation(which){
  if(needName())return;
@@ -302,7 +327,7 @@ function captureLocation(which){
   capturedLocations[which]=coords;
   $(which).value=pressedAt.toTimeString().slice(0,5);
   if(which==='start')$('date').value=localDate(pressedAt);
-  syncTimes();
+  syncTimes();saveDraft();
   status.textContent=`Koordinat: ${coords.lat}, ${coords.lon} (akurasi ±${coords.accuracy} m)`;
   $('gpsState').textContent=`Lokasi tersimpan, akurasi ±${coords.accuracy} m`;
  };
@@ -339,7 +364,7 @@ function render(){
 }
 let dayStatus='work';
 function setDayStatus(status){
- dayStatus=status;
+ dayStatus=status;saveDraft();
  $('workFields').style.display=status==='work'?'block':'none';
  document.querySelectorAll('[data-st]').forEach(b=>b.classList.toggle('on',b.dataset.st===status));
  $('statusHint').textContent=status==='libur'?'Hari ini dicatat sebagai LIBUR. Jam dan GPS tidak diperlukan.':status==='izin'?'Hari ini dicatat sebagai IZIN. Jam dan GPS tidak diperlukan.':'Hari kerja: isi jam, GPS, istirahat, dan kategori pekerjaan.';
@@ -368,6 +393,7 @@ function clearForm(){
  $('startLocation').textContent='Lokasi masuk belum diambil';$('endLocation').textContent='Lokasi pulang belum diambil';
  $('gpsState').textContent='GPS diambil saat tombol absen ditekan.';
  syncTimes();renderCategories();
+ try{localStorage.removeItem(DKEY)}catch(e){}
 }
 /* Edit / tambah manual (untuk lupa absen) */
 let editId=null,editStatus='work';
@@ -459,7 +485,8 @@ function exportCSV(){
  const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName(month,'csv');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 $('monthPick').addEventListener('change',render);$('rate').addEventListener('input',render);
-renderName();renderCategories();syncTimes();render();
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+restoreDraft();renderName();renderCategories();syncTimes();render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 </body></html>
