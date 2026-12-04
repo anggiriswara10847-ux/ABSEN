@@ -69,6 +69,16 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 td,th{text-align:left;padding:9px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
 th{color:var(--muted);font-weight:600}
 .scroll{overflow-x:auto}
+.rowbtns{display:flex;gap:6px}
+.editbtn{background:transparent;color:var(--blue);border:1px solid var(--blue);padding:7px 10px;font-size:12px}
+.tagnote{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.modal.open{display:flex}
+.sheet{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:720px;max-height:92vh;overflow:auto;padding:16px 16px 20px}
+.sheet h2{margin-bottom:6px}
+.sheet .field{margin-top:11px}
+.datehint{font-size:12px;color:var(--blue);margin-top:5px;min-height:15px}
+@media(min-width:680px){.modal{align-items:center}.sheet{border-radius:18px}}
 @media(min-width:680px){.half{display:grid;grid-template-columns:1fr 1fr;gap:12px}.category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:679px){.half{display:grid;gap:12px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
@@ -153,7 +163,8 @@ th{color:var(--muted);font-weight:600}
 <section class="card">
 <h2>Riwayat absensi</h2>
 <div id="entries"><p class="note">Belum ada absensi.</p></div>
-<div class="actions"><button class="danger" onclick="deleteAll()">Hapus semua data</button></div>
+<div class="actions"><button class="primary" onclick="openEdit()">+ Tambah absensi manual (lupa absen)</button><button class="danger" onclick="deleteAll()">Hapus semua data</button></div>
+<p class="note">Lupa absen? Tekan Edit pada baris riwayat untuk mengubah tanggal, jam, istirahat, kategori, atau status. Catatan yang diubah tangan tidak memakai GPS baru.</p>
 </section>
 
 <section class="card">
@@ -172,6 +183,35 @@ th{color:var(--muted);font-weight:600}
 <p class="note">Laporan berisi seluruh tanggal dalam bulan terpilih, nama pekerja, jam masuk/pulang, istirahat, jam kerja bersih, koordinat GPS, kategori pekerjaan, Mandarin, pinyin, arti, serta ringkasan bulanan.</p>
 </section>
 </main>
+
+<div class="modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="eTitle" onclick="if(event.target===this)closeEdit()">
+<div class="sheet">
+<h2 id="eTitle">Edit absensi</h2>
+<div class="field"><label for="eDate">Tanggal</label><input id="eDate" type="date"><div class="datehint" id="eDateHint"></div></div>
+<div class="field"><span class="lb">Status</span>
+<div class="statusrow">
+<button type="button" class="chip on" data-est="work" onclick="setEditStatus('work')">Hari kerja</button>
+<button type="button" class="chip" data-est="libur" onclick="setEditStatus('libur')">Libur</button>
+<button type="button" class="chip" data-est="izin" onclick="setEditStatus('izin')">Izin</button>
+</div></div>
+<div id="eWork">
+<div class="grid">
+<div class="field"><label for="eStart">Jam masuk</label><input id="eStart" type="time"></div>
+<div class="field"><label for="eEnd">Jam pulang</label><input id="eEnd" type="time"></div>
+</div>
+<div class="field"><label>Istirahat (jam dan menit)</label><div style="display:flex;gap:7px"><input id="eBreakH" type="number" min="0" max="23" aria-label="Jam istirahat"><input id="eBreakM" type="number" min="0" max="59" aria-label="Menit istirahat"></div></div>
+<div class="field"><label for="eCat">Lokasi / jenis pekerjaan</label><select id="eCat"></select></div>
+<p class="note" id="eGps"></p>
+</div>
+<p class="err" id="eErr" role="alert"></p>
+<div class="actions">
+<button type="button" class="primary" onclick="saveEdit()">Simpan perubahan</button>
+<button type="button" class="secondary" onclick="closeEdit()">Batal</button>
+</div>
+<div class="actions"><button type="button" class="danger" id="eDelete" onclick="deleteFromEdit()">Hapus catatan ini</button></div>
+</div>
+</div>
+
 <script>
 const $=id=>document.getElementById(id);
 const KEY='worklog_v1',NKEY='worklog_names_v1',TKEY='worklog_theme';
@@ -295,7 +335,7 @@ function render(){
  const chosen=data.filter(e=>e.date.slice(0,7)===pick),ch=chosen.reduce((s,e)=>s+hours(e),0),ot=c.monthOT[pick]||0;
  $('selectedHours').textContent=fmt(ch)+' jam';$('selectedOT').textContent=fmt(ot)+' jam';$('selectedDays').textContent=chosen.length;$('selectedPay').textContent='NT$'+fmt(ot*Number($('rate').value||120));
  const sorted=[...data].sort((a,b)=>b.date.localeCompare(a.date));
- $('entries').innerHTML=sorted.length?`<div class="scroll"><table class="history-table"><thead><tr><th>Tanggal</th><th>Jam masuk</th><th>Jam pulang</th><th>Total kerja</th><th>Jam pokok</th><th>Lembur harian</th><th></th></tr></thead><tbody>${sorted.map(e=>{const special=e.status==='libur'||e.status==='izin',h=hours(e),regular=Math.min(8,h),ot=Math.max(0,h-8);return `<tr class="${special?'status-row':''}"><td>${e.date}${special?`<small style="display:block">${e.status==='libur'?'LIBUR':'IZIN'}</small>`:''}</td><td>${special?'—':(e.start||'—')}</td><td>${special?'—':(e.end||'—')}</td><td class="num">${special?'—':fmt(h)+' jam'}</td><td class="num">${special?'—':fmt(regular)+' jam'}</td><td class="num">${special?'—':fmt(ot)+' jam'}</td><td><button class="danger" onclick="removeEntry('${e.id}')">Hapus</button></td></tr>`}).join('')}</tbody></table></div><p class="note">Jam kerja bersih sudah dikurangi istirahat. Jam pokok maksimal 8 jam per hari; kelebihan ditampilkan sebagai lembur harian.</p>`:'<p class="note">Belum ada absensi.</p>';
+ $('entries').innerHTML=sorted.length?`<div class="scroll"><table class="history-table"><thead><tr><th>Tanggal</th><th>Jam masuk</th><th>Jam pulang</th><th>Total kerja</th><th>Jam pokok</th><th>Lembur harian</th><th></th></tr></thead><tbody>${sorted.map(e=>{const special=e.status==='libur'||e.status==='izin',h=hours(e),regular=Math.min(8,h),ot=Math.max(0,h-8);return `<tr class="${special?'status-row':''}"><td>${e.date}${special?`<small style="display:block">${e.status==='libur'?'LIBUR':'IZIN'}</small>`:''}${e.manual?'<small class="tagnote">manual</small>':e.edited?'<small class="tagnote">diedit</small>':''}</td><td>${special?'—':(e.start||'—')}</td><td>${special?'—':(e.end||'—')}</td><td class="num">${special?'—':fmt(h)+' jam'}</td><td class="num">${special?'—':fmt(regular)+' jam'}</td><td class="num">${special?'—':fmt(ot)+' jam'}</td><td><div class="rowbtns"><button class="editbtn" onclick="openEdit('${e.id}')">Edit</button><button class="danger" onclick="removeEntry('${e.id}')">Hapus</button></div></td></tr>`}).join('')}</tbody></table></div><p class="note">Jam kerja bersih sudah dikurangi istirahat. Jam pokok maksimal 8 jam per hari; kelebihan ditampilkan sebagai lembur harian.</p>`:'<p class="note">Belum ada absensi.</p>';
 }
 let dayStatus='work';
 function setDayStatus(status){
@@ -329,6 +369,69 @@ function clearForm(){
  $('gpsState').textContent='GPS diambil saat tombol absen ditekan.';
  syncTimes();renderCategories();
 }
+/* Edit / tambah manual (untuk lupa absen) */
+let editId=null,editStatus='work';
+const DAYS_ID=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+function dateHint(){
+ const v=$('eDate').value;
+ $('eDateHint').textContent=v?new Date(v+'T12:00:00').toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'}):'';
+}
+function setEditStatus(st){
+ editStatus=st;
+ $('eWork').style.display=st==='work'?'block':'none';
+ document.querySelectorAll('[data-est]').forEach(b=>b.classList.toggle('on',b.dataset.est===st));
+}
+function openEdit(id){
+ const e=id?data.find(x=>x.id===id):null;
+ editId=e?e.id:null;
+ $('eTitle').textContent=e?'Edit absensi':'Tambah absensi manual';
+ $('eDate').value=e?e.date:localDate(new Date());
+ $('eStart').value=e&&e.start||'';
+ $('eEnd').value=e&&e.end||'';
+ const b=e&&e.status==='work'?(Number(e.break)||0):120;
+ $('eBreakH').value=Math.floor(b/60);$('eBreakM').value=b%60;
+ $('eCat').innerHTML='<option value="">— pilih —</option>'+categories.map(c=>`<option value="${c.id}">${c.idn} — ${c.zh}</option>`).join('');
+ $('eCat').value=e&&e.category||'';
+ $('eGps').textContent=e&&e.startLat!=null?'Koordinat GPS dari absen asli tetap disimpan.':'Catatan ini tidak punya koordinat GPS.';
+ $('eErr').textContent='';
+ $('eDelete').style.display=e?'block':'none';
+ setEditStatus(e?e.status||'work':'work');dateHint();
+ $('editModal').classList.add('open');document.body.style.overflow='hidden';
+}
+function closeEdit(){$('editModal').classList.remove('open');document.body.style.overflow='';editId=null}
+function saveEdit(){
+ const err=m=>{$('eErr').textContent=m;$('eErr').scrollIntoView({block:'nearest'})};
+ const date=$('eDate').value;
+ if(!date)return err('Pilih tanggal terlebih dahulu.');
+ const old=editId?data.find(x=>x.id===editId):null;
+ let ent;
+ if(editStatus==='work'){
+  const start=$('eStart').value,end=$('eEnd').value,bh=Number($('eBreakH').value||0),bm=Number($('eBreakM').value||0),cat=$('eCat').value;
+  if(!start||!end)return err('Isi jam masuk dan jam pulang.');
+  if(start===end)return err('Jam masuk dan jam pulang tidak boleh sama.');
+  if(!cat)return err('Pilih lokasi atau jenis pekerjaan.');
+  if(bh<0||bm<0||bm>59||bh*60+bm>=1440)return err('Durasi istirahat tidak valid.');
+  ent={id:old?old.id:String(Date.now()),date,status:'work',start,end,break:bh*60+bm,category:cat};
+  if(old&&old.status==='work')for(const k of ['startLat','startLon','startAccuracy','endLat','endLon','endAccuracy'])if(old[k]!=null)ent[k]=old[k];
+  if(hours(ent)<=0)return err('Jam kerja bersih harus lebih dari 0. Periksa jam dan istirahat.');
+ }else{
+  ent={id:old?old.id:String(Date.now()),date,status:editStatus};
+ }
+ if(old)ent.edited=true;else ent.manual=true;
+ if(old&&old.manual){delete ent.edited;ent.manual=true}
+ const dup=data.find(x=>x.date===date&&x.id!==editId);
+ if(dup&&!confirm('Tanggal '+date+' sudah punya catatan lain. Ganti catatan itu dengan yang ini?'))return;
+ data=data.filter(x=>x.id!==editId&&x.date!==date);
+ data.push(ent);save();closeEdit();
+ $('monthPick').value=date.slice(0,7);render();
+}
+function deleteFromEdit(){
+ if(!editId)return;
+ if(confirm('Hapus absensi ini?')){data=data.filter(x=>x.id!==editId);save();closeEdit()}
+}
+$('eDate').addEventListener('input',dateHint);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModal').classList.contains('open'))closeEdit()});
+
 function removeEntry(id){if(confirm('Hapus absensi ini?')){data=data.filter(e=>e.id!==id);save()}}
 function deleteAll(){if(confirm('Yakin hapus seluruh riwayat absensi di perangkat ini?')){data=[];save()}}
 function monthRows(month){
