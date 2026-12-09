@@ -131,13 +131,18 @@ th{color:var(--muted);font-weight:600}
 <div class="grid" style="margin-top:12px">
 <div class="field"><label for="start">Jam masuk (otomatis, bisa diedit)</label><input id="start" type="time"><small class="note location" id="startLocation">Lokasi masuk belum diambil</small></div>
 <div class="field"><label for="end">Jam pulang (otomatis, bisa diedit)</label><input id="end" type="time"><small class="note location" id="endLocation">Lokasi pulang belum diambil</small></div>
-<div class="field"><label for="date">Tanggal</label><input id="date" type="date"></div>
+<div class="field"><label for="date">Tanggal (otomatis hari ini)</label><input id="date" type="date" readonly></div>
 <div class="field"><label for="breakH">Istirahat (jam dan menit)</label><div style="display:flex;gap:7px"><input id="breakH" type="number" min="0" max="23" value="2" aria-label="Jam istirahat"><input id="breakM" type="number" min="0" max="59" value="0" aria-label="Menit istirahat"></div></div>
 </div>
 <div style="margin-top:14px"><span class="lb">Pilih lokasi / jenis pekerjaan (pilih satu)</span><div class="category-grid" id="categories"></div></div>
 </div>
 <div class="actions"><button class="primary" onclick="addEntry()">Simpan absensi / status</button><button class="secondary" onclick="clearForm()">Kosongkan formulir</button></div>
 <p class="note">Jam masuk dan pulang diisi otomatis saat tombol ditekan. Kamu tetap bisa mengubah jam sebelum menyimpan. GPS hanya diambil saat tombol absensi ditekan, tidak melacak perjalanan.</p>
+</section>
+
+<section class="card" id="missedWarning" style="display:none">
+<h2>Peringatan absensi harian</h2><div id="missedList"></div>
+<p class="note">Tanggal kosong ditampilkan untuk hari Senin–Jumat sejak catatan pertama bulan ini. Hari libur atau izin dapat dicatat secara manual agar tidak muncul lagi sebagai tanggal kosong.</p>
 </section>
 
 <div class="half">
@@ -164,7 +169,18 @@ th{color:var(--muted);font-weight:600}
 <h2>Riwayat absensi</h2>
 <div id="entries"><p class="note">Belum ada absensi.</p></div>
 <div class="actions"><button class="primary" onclick="openEdit()">+ Tambah absensi manual (lupa absen)</button><button class="danger" onclick="deleteAll()">Hapus semua data</button></div>
-<p class="note">Lupa absen? Tekan Edit pada baris riwayat untuk mengubah tanggal, jam, istirahat, kategori, atau status. Catatan yang diubah tangan tidak memakai GPS baru.</p>
+<p class="note">Lupa absen? Gunakan peringatan tanggal kosong atau tombol tambah manual. Sesi kerja pada tanggal yang sama dapat dicatat beberapa kali. Catatan yang diubah tangan tidak memakai GPS baru.</p>
+</section>
+
+<section class="card" id="backupCard">
+<h2>Backup &amp; pemulihan data</h2>
+<p class="note" style="margin-top:0">Simpan seluruh riwayat, nama pekerja, tema, dan draf absensi ke satu file JSON. Gunakan file tersebut untuk memulihkan data di perangkat atau aplikasi ini.</p>
+<div class="actions">
+<button type="button" class="primary" onclick="backupAllData()">Backup data lengkap (.json)</button>
+<button type="button" class="secondary" onclick="$('restoreFile').click()">Pulihkan dari backup (.json)</button>
+</div>
+<input id="restoreFile" type="file" accept=".json,application/json" style="display:none" onchange="restoreAllData(event)">
+<p class="note" id="backupStatus" role="status" aria-live="polite">Simpan file backup di folder Download atau cloud pribadi. Pemulihan akan mengganti data absensi yang sedang tersimpan.</p>
 </section>
 
 <section class="card">
@@ -299,7 +315,7 @@ function saveDraft(){
 function restoreDraft(){
  try{
   const d=JSON.parse(localStorage.getItem(DKEY)||'null');if(!d)return;
-  if(d.date)$('date').value=d.date;
+  $('date').value=localDate(new Date());
   $('start').value=d.start||'';$('end').value=d.end||'';
   if(d.breakH!=null&&d.breakH!=='')$('breakH').value=d.breakH;
   if(d.breakM!=null&&d.breakM!=='')$('breakM').value=d.breakM;
@@ -355,12 +371,22 @@ function render(){
  $('weekRegular').textContent=fmt(c.weekReg[wk]||0)+' / 40';$('weekOT').textContent=fmt(c.weekOT[wk]||0)+' jam';
  $('weekBar').style.width=Math.min(100,(c.weekReg[wk]||0)/40*100)+'%';
  $('weekCaption').textContent=(c.weekReg[wk]||0)>=40?'Target 40 jam minggu ini tercapai.':'Masih '+fmt(40-(c.weekReg[wk]||0))+' jam menuju target mingguan.';
- const current=data.filter(e=>e.date.slice(0,7)===mo),curHours=current.reduce((s,e)=>s+hours(e),0),curOT=c.monthOT[mo]||0;
- $('days').textContent=current.length;$('monthHours').textContent=fmt(curHours)+' jam';$('monthOT').textContent=fmt(curOT)+' jam';$('pay').textContent='NT$'+fmt(curOT*Number($('rate').value||120));
- const chosen=data.filter(e=>e.date.slice(0,7)===pick),ch=chosen.reduce((s,e)=>s+hours(e),0),ot=c.monthOT[pick]||0;
- $('selectedHours').textContent=fmt(ch)+' jam';$('selectedOT').textContent=fmt(ot)+' jam';$('selectedDays').textContent=chosen.length;$('selectedPay').textContent='NT$'+fmt(ot*Number($('rate').value||120));
- const sorted=[...data].sort((a,b)=>b.date.localeCompare(a.date));
- $('entries').innerHTML=sorted.length?`<div class="scroll"><table class="history-table"><thead><tr><th>Tanggal</th><th>Jam masuk</th><th>Jam pulang</th><th>Total kerja</th><th>Jam pokok</th><th>Lembur harian</th><th></th></tr></thead><tbody>${sorted.map(e=>{const special=e.status==='libur'||e.status==='izin',h=hours(e),regular=Math.min(8,h),ot=Math.max(0,h-8);return `<tr class="${special?'status-row':''}"><td>${e.date}${special?`<small style="display:block">${e.status==='libur'?'LIBUR':'IZIN'}</small>`:''}${e.manual?'<small class="tagnote">manual</small>':e.edited?'<small class="tagnote">diedit</small>':''}</td><td>${special?'—':(e.start||'—')}</td><td>${special?'—':(e.end||'—')}</td><td class="num">${special?'—':fmt(h)+' jam'}</td><td class="num">${special?'—':fmt(regular)+' jam'}</td><td class="num">${special?'—':fmt(ot)+' jam'}</td><td><div class="rowbtns"><button class="editbtn" onclick="openEdit('${e.id}')">Edit</button><button class="danger" onclick="removeEntry('${e.id}')">Hapus</button></div></td></tr>`}).join('')}</tbody></table></div><p class="note">Jam kerja bersih sudah dikurangi istirahat. Jam pokok maksimal 8 jam per hari; kelebihan ditampilkan sebagai lembur harian.</p>`:'<p class="note">Belum ada absensi.</p>';
+ const current=data.filter(e=>e.date.slice(0,7)===mo),curHours=current.reduce((n,e)=>n+hours(e),0),curOT=c.monthOT[mo]||0;
+ $('days').textContent=new Set(current.filter(e=>e.status==='work').map(e=>e.date)).size;
+ $('monthHours').textContent=fmt(curHours)+' jam';$('monthOT').textContent=fmt(curOT)+' jam';$('pay').textContent='NT$'+fmt(curOT*Number($('rate').value||120));
+ const chosen=data.filter(e=>e.date.slice(0,7)===pick),ch=chosen.reduce((n,e)=>n+hours(e),0),ot=c.monthOT[pick]||0;
+ $('selectedHours').textContent=fmt(ch)+' jam';$('selectedOT').textContent=fmt(ot)+' jam';
+ $('selectedDays').textContent=new Set(chosen.filter(e=>e.status==='work').map(e=>e.date)).size;
+ $('selectedPay').textContent='NT$'+fmt(ot*Number($('rate').value||120));
+ const byDate=new Map();for(const e of data){if(!byDate.has(e.date))byDate.set(e.date,[]);byDate.get(e.date).push(e)}
+ const dates=[...byDate.keys()].sort((a,b)=>b.localeCompare(a));
+ $('entries').innerHTML=dates.length?`<div class="scroll"><table class="history-table"><thead><tr><th>Tanggal / sesi</th><th>Jam masuk</th><th>Jam pulang</th><th>Jam sesi</th><th>Total harian</th><th>Selisih dari 8 jam</th><th></th></tr></thead><tbody>${dates.map(date=>{
+  const items=byDate.get(date),special=items.find(e=>e.status==='libur'||e.status==='izin');
+  if(special)return `<tr><td>${date}<small style="display:block">${special.status==='libur'?'LIBUR':'IZIN'}</small></td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td><div class="rowbtns"><button class="editbtn" onclick="openEdit('${special.id}')">Edit</button><button class="danger" onclick="removeEntry('${special.id}')">Hapus</button></div></td></tr>`;
+  const total=items.reduce((n,e)=>n+hours(e),0),diff=total-8,delta=diff<0?`<span class="red">−${fmt(Math.abs(diff))} jam</span>`:diff>0?`<span class="success">+${fmt(diff)} jam</span>`:'<span class="success">0 jam</span>';
+  return items.map((e,i)=>`<tr><td>${date}<small class="tagnote">Sesi ${i+1}${e.manual?' · manual':e.edited?' · diedit':''}</small></td><td>${e.start||'—'}</td><td>${e.end||'—'}</td><td>${fmt(hours(e))} jam</td><td>${i===0?fmt(total)+' jam':''}</td><td>${i===0?delta:''}</td><td><div class="rowbtns"><button class="editbtn" onclick="openEdit('${e.id}')">Edit</button><button class="danger" onclick="removeEntry('${e.id}')">Hapus</button></div></td></tr>`).join('');
+ }).join('')}</tbody></table></div><p class="note">Total harian menjumlahkan semua sesi pada tanggal yang sama. Selisih dibandingkan target 8 jam: minus merah dan plus hijau. Jam kerja bersih sudah dikurangi istirahat.</p>`:'<p class="note">Belum ada absensi.</p>';
+ renderMissedDays();
 }
 let dayStatus='work';
 function setDayStatus(status){
@@ -371,18 +397,18 @@ function setDayStatus(status){
 }
 function addEntry(){
  if(needName())return;
- const date=$('date').value,start=$('start').value,end=$('end').value,bh=Number($('breakH').value||0),bm=Number($('breakM').value||0);
- if(!date){alert('Pilih tanggal terlebih dahulu.');return}
- if(data.some(e=>e.date===date)&&!confirm('Tanggal ini sudah ada. Ganti catatan lama?'))return;
- data=data.filter(e=>e.date!==date);
+ const date=localDate(new Date());$('date').value=date;
+ const start=$('start').value,end=$('end').value,bh=Number($('breakH').value||0),bm=Number($('breakM').value||0);
  if(dayStatus==='libur'||dayStatus==='izin'){
+  if(data.some(e=>e.date===date)){alert('Tanggal hari ini sudah memiliki catatan. Edit atau hapus catatan tersebut terlebih dahulu.');return}
   data.push({id:String(Date.now()),date,status:dayStatus});save();clearForm();return;
  }
  if(!start||!end){alert('Ambil absensi masuk dan pulang, lalu periksa jamnya.');return}
  if(!capturedLocations.start||!capturedLocations.end){alert('Lokasi GPS masuk dan pulang harus diambil saat absen.');return}
  if(!selectedCategory){alert('Pilih lokasi atau jenis pekerjaan terlebih dahulu.');return}
  if(bh<0||bm<0||bm>59||bh*60+bm>=1440){alert('Durasi istirahat tidak valid.');return}
- const e={id:String(Date.now()),date,status:'work',start,end,break:bh*60+bm,category:selectedCategory,startLat:capturedLocations.start.lat,startLon:capturedLocations.start.lon,startAccuracy:capturedLocations.start.accuracy,endLat:capturedLocations.end.lat,endLon:capturedLocations.end.lon,endAccuracy:capturedLocations.end.accuracy};
+ if(data.some(e=>e.date===date&&(e.status==='libur'||e.status==='izin'))){alert('Hari ini sudah dicatat sebagai libur atau izin. Edit atau hapus status tersebut terlebih dahulu.');return}
+ const e={id:String(Date.now())+String(Math.floor(Math.random()*1000)),date,status:'work',start,end,break:bh*60+bm,category:selectedCategory,startLat:capturedLocations.start.lat,startLon:capturedLocations.start.lon,startAccuracy:capturedLocations.start.accuracy,endLat:capturedLocations.end.lat,endLon:capturedLocations.end.lon,endAccuracy:capturedLocations.end.accuracy};
  if(hours(e)<=0){alert('Jam kerja bersih harus lebih dari 0. Periksa jam dan istirahat.');return}
  data.push(e);save();clearForm();
 }
@@ -411,7 +437,7 @@ function openEdit(id){
  const e=id?data.find(x=>x.id===id):null;
  editId=e?e.id:null;
  $('eTitle').textContent=e?'Edit absensi':'Tambah absensi manual';
- $('eDate').value=e?e.date:localDate(new Date());
+ $('eDate').value=e?e.date:(dateForNew||localDate(new Date()));
  $('eStart').value=e&&e.start||'';
  $('eEnd').value=e&&e.end||'';
  const b=e&&e.status==='work'?(Number(e.break)||0):120;
@@ -445,9 +471,10 @@ function saveEdit(){
  }
  if(old)ent.edited=true;else ent.manual=true;
  if(old&&old.manual){delete ent.edited;ent.manual=true}
- const dup=data.find(x=>x.date===date&&x.id!==editId);
- if(dup&&!confirm('Tanggal '+date+' sudah punya catatan lain. Ganti catatan itu dengan yang ini?'))return;
- data=data.filter(x=>x.id!==editId&&x.date!==date);
+ const sameDay=data.filter(x=>x.date===date&&x.id!==editId);
+ if(ent.status==='work'&&sameDay.some(x=>x.status==='libur'||x.status==='izin'))return err('Tanggal ini sudah dicatat sebagai libur atau izin. Hapus status tersebut terlebih dahulu.');
+ if(ent.status!=='work'&&sameDay.length)return err('Tanggal ini sudah memiliki sesi kerja atau status lain. Hapus catatan pada tanggal tersebut terlebih dahulu.');
+ data=data.filter(x=>x.id!==editId);
  data.push(ent);save();closeEdit();
  $('monthPick').value=date.slice(0,7);render();
 }
@@ -460,28 +487,77 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('editModal').clas
 
 function removeEntry(id){if(confirm('Hapus absensi ini?')){data=data.filter(e=>e.id!==id);save()}}
 function deleteAll(){if(confirm('Yakin hapus seluruh riwayat absensi di perangkat ini?')){data=[];save()}}
+function renderMissedDays(){
+ const box=$('missedWarning');if(!box)return;
+ const today=localDate(new Date()),month=today.slice(0,7),first=data.filter(e=>e.date.slice(0,7)===month).map(e=>e.date).sort()[0];
+ if(!first||first>=today){box.style.display='none';return}
+ const recorded=new Set(data.filter(e=>e.date.slice(0,7)===month).map(e=>e.date)),missed=[];
+ const d=new Date(first+'T12:00:00'),end=new Date(today+'T12:00:00');
+ while(d<end){const date=localDate(d),day=d.getDay();if(day!==0&&day!==6&&!recorded.has(date))missed.push(date);d.setDate(d.getDate()+1)}
+ box.style.display=missed.length?'block':'none';
+ $('missedList').innerHTML=missed.length?`<p class="note" style="margin-top:0">Belum ada catatan untuk ${missed.length} hari kerja:</p><div class="actions">${missed.map(date=>`<button type="button" class="secondary" onclick="openEdit(null,'${date}')">${date} · Isi manual</button>`).join('')}</div>`:'';
+}
 function monthRows(month){
- const [y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate(),byDate=new Map(data.filter(e=>e.date.slice(0,7)===month).map(e=>[e.date,e]));
- const rows=[];for(let d=1;d<=days;d++){const date=`${month}-${String(d).padStart(2,'0')}`,e=byDate.get(date),dt=new Date(date+'T12:00:00'),day=['Min','Sen','Sel','Rab','Kam','Jum','Sab'][dt.getDay()],cat=e?categories.find(c=>c.id===e.category):null;
- rows.push({date,day,e,cat,work:e?hours(e):0})}return rows
+ const [y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate(),byDate=new Map();
+ for(const e of data.filter(e=>e.date.slice(0,7)===month)){if(!byDate.has(e.date))byDate.set(e.date,[]);byDate.get(e.date).push(e)}
+ const rows=[];for(let d=1;d<=days;d++){const date=`${month}-${String(d).padStart(2,'0')}`,entries=byDate.get(date)||[],dt=new Date(date+'T12:00:00'),day=['Min','Sen','Sel','Rab','Kam','Jum','Sab'][dt.getDay()];
+  if(!entries.length)rows.push({date,day,e:null,work:0});
+  else entries.forEach(e=>rows.push({date,day,e,work:hours(e)}));
+ }return rows
 }
 function fileName(month,ext){const n=nameFor(month).replace(/[\\\/:*?"<>|]/g,'').trim().replace(/\s+/g,'_');return `Absensi-${month}${n?'-'+n:''}.${ext}`}
 function exportExcel(){
  const month=$('monthPick').value;if(!month){alert('Pilih bulan laporan.');return}
- const who=nameFor(month),rows=monthRows(month),c=calc(),ot=c.monthOT[month]||0,worked=rows.filter(r=>r.e),total=worked.reduce((s,r)=>s+r.work,0),rate=Number($('rate').value||120);
+ const who=nameFor(month),rows=monthRows(month),c=calc(),ot=c.monthOT[month]||0,worked=rows.filter(r=>r.e&&r.e.status==='work'),workedDays=new Set(worked.map(r=>r.date)).size,total=worked.reduce((s,r)=>s+r.work,0),rate=Number($('rate').value||120);
  const esc=v=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
  const th=['Tanggal','Hari','Status','Jam masuk','Jam pulang','Istirahat (menit)','Jam kerja bersih','Latitude masuk','Longitude masuk','Latitude pulang','Longitude pulang','Kategori pekerjaan','Mandarin','Pinyin','Arti'];
- const trs=rows.map(r=>{const e=r.e,cat=r.cat;const vals=[r.date,r.day,e?(e.status==='libur'?'Libur':e.status==='izin'?'Izin':'Kerja'):'',e?.start||'',e?.end||'',e?.break??'',e?fmt(r.work):'',e?.startLat??'',e?.startLon??'',e?.endLat??'',e?.endLon??'',cat?.idn||'',cat?.zh||'',cat?.py||'',cat?.meaning||''];return '<tr>'+vals.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>'}).join('');
- const summary=`<h2>Ringkasan Bulanan ${esc(month)}</h2><table><tbody><tr><th>Nama</th><td colspan="3">${esc(who)}</td></tr><tr><th>Hari hadir</th><td>${worked.length}</td><th>Hari libur</th><td>${rows.filter(r=>r.e?.status==='libur').length}</td><th>Hari izin</th><td>${rows.filter(r=>r.e?.status==='izin').length}</td><th>Total jam kerja bersih</th><td>${esc(fmt(total))}</td></tr><tr><th>Total jam lembur (simulasi mingguan)</th><td>${esc(fmt(ot))}</td><th>Tarif lembur (NTD/jam)</th><td>${esc(rate)}</td></tr><tr><th>Estimasi uang lembur saja (tanpa gaji pokok)</th><td colspan="3">NT$${esc(fmt(ot*rate))}</td></tr></tbody></table>`;
+ const trs=rows.map(r=>{const e=r.e,cat=e?categories.find(c=>c.id===e.category):null;const vals=[r.date,r.day,e?(e.status==='libur'?'Libur':e.status==='izin'?'Izin':'Kerja'):'',e?.start||'',e?.end||'',e?.break??'',e?fmt(r.work):'',e?.startLat??'',e?.startLon??'',e?.endLat??'',e?.endLon??'',cat?.idn||'',cat?.zh||'',cat?.py||'',cat?.meaning||''];return '<tr>'+vals.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>'}).join('');
+ const summary=`<h2>Ringkasan Bulanan ${esc(month)}</h2><table><tbody><tr><th>Nama</th><td colspan="3">${esc(who)}</td></tr><tr><th>Hari hadir</th><td>${workedDays}</td><th>Hari libur</th><td>${new Set(rows.filter(r=>r.e?.status==='libur').map(r=>r.date)).size}</td><th>Hari izin</th><td>${new Set(rows.filter(r=>r.e?.status==='izin').map(r=>r.date)).size}</td><th>Total jam kerja bersih</th><td>${esc(fmt(total))}</td></tr><tr><th>Total jam lembur (simulasi mingguan)</th><td>${esc(fmt(ot))}</td><th>Tarif lembur (NTD/jam)</th><td>${esc(rate)}</td></tr><tr><th>Estimasi uang lembur saja (tanpa gaji pokok)</th><td colspan="3">NT$${esc(fmt(ot*rate))}</td></tr></tbody></table>`;
  const table=`<h2>Rincian Absensi</h2><table border="1"><thead><tr>${th.map(x=>'<th>'+esc(x)+'</th>').join('')}</tr></thead><tbody>${trs}</tbody></table>`;
  const doc=`<!doctype html><html><head><meta charset="utf-8"><style>body{font-family:Arial,sans-serif}h2{margin-top:24px}table{border-collapse:collapse;margin-bottom:18px}th,td{border:1px solid #888;padding:6px;font-size:10pt}th{background:#e8edf5}</style></head><body><h1>Laporan Absensi Kerja${who?' - '+esc(who):''}</h1>${summary}${table}<p>Catatan: nilai uang di laporan ini hanya estimasi uang lembur berdasarkan kelebihan jam kerja di atas 40 jam per minggu, dialokasikan ke bulan terkait. Gaji pokok tidak dihitung. Kolom lembur harian pada riwayat hanya informasi jam di atas 8 jam per hari.</p></body></html>`;
  const blob=new Blob(['\ufeff',doc],{type:'application/vnd.ms-excel;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName(month,'xls');document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1200);
+}
+function downloadBlob(blob,name){
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function backupAllData(){
+ try{
+  const payload={app:'ABSEN',backupVersion:1,createdAt:new Date().toISOString(),data,names,theme:document.documentElement.getAttribute('data-theme')||'day',draft:localStorage.getItem(DKEY)||null};
+  const stamp=localDate(new Date());
+  downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}),`Backup-Absensi-${stamp}.json`);
+  $('backupStatus').textContent='Backup dibuat. Pastikan file Backup-Absensi tersimpan di folder Download atau lokasi aman.';
+ }catch(err){alert('Backup gagal dibuat. Pastikan penyimpanan perangkat tersedia.');}
+}
+function restoreAllData(event){
+ const file=event.target.files&&event.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const p=JSON.parse(String(reader.result||''));
+   if(!p||p.app!=='ABSEN'||!Array.isArray(p.data)||!p.names||typeof p.names!=='object'||Array.isArray(p.names))throw new Error('Format backup tidak dikenali.');
+   const validDate=x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x);
+   for(const e of p.data){
+    if(!e||typeof e!=='object'||!validDate(e.date)||!['work','libur','izin'].includes(e.status||'work'))throw new Error('Ada catatan absensi yang formatnya tidak valid.');
+    if((e.status||'work')==='work'&&(typeof e.start!=='string'||typeof e.end!=='string'))throw new Error('Sesi kerja dalam backup tidak lengkap.');
+   }
+   if(!confirm(`Pulihkan ${p.data.length} catatan absensi dari backup? Data absensi dan nama yang sekarang tersimpan akan diganti.`))return;
+   localStorage.setItem(KEY,JSON.stringify(p.data));localStorage.setItem(NKEY,JSON.stringify(p.names));
+   if(p.theme==='day'||p.theme==='night')localStorage.setItem(TKEY,p.theme);
+   if(typeof p.draft==='string')localStorage.setItem(DKEY,p.draft);else localStorage.removeItem(DKEY);
+   data=p.data;names=p.names;setTheme(p.theme==='night'?'night':'day');restoreDraft();renderName();renderCategories();syncTimes();render();renderMissedDays();
+   $('backupStatus').textContent='Pemulihan berhasil. Data dari file backup sudah dimuat.';
+   alert('Pemulihan data berhasil.');
+  }catch(err){alert('Tidak dapat memulihkan backup: '+(err.message||'file tidak valid.'));}
+  finally{event.target.value='';}
+ };
+ reader.onerror=()=>{alert('File backup tidak dapat dibaca.');event.target.value='';};
+ reader.readAsText(file);
 }
 function exportCSV(){
  const month=$('monthPick').value;if(!month){alert('Pilih bulan laporan.');return}
  const who=nameFor(month);
  const rows=[['Nama','Tanggal','Hari','Status','Jam masuk','Jam pulang','Istirahat menit','Jam kerja bersih','Latitude masuk','Longitude masuk','Latitude pulang','Longitude pulang','Kategori pekerjaan','Mandarin','Pinyin','Arti']];
- for(const r of monthRows(month)){const e=r.e,c=r.cat;rows.push([who,r.date,r.day,e?(e.status==='libur'?'Libur':e.status==='izin'?'Izin':'Kerja'):'',e?.start||'',e?.end||'',e?.break??'',e?hours(e).toFixed(2):'',e?.startLat??'',e?.startLon??'',e?.endLat??'',e?.endLon??'',c?.idn||'',c?.zh||'',c?.py||'',c?.meaning||''])}
+ for(const r of monthRows(month)){const e=r.e,c=e?categories.find(x=>x.id===e.category):null;rows.push([who,r.date,r.day,e?(e.status==='libur'?'Libur':e.status==='izin'?'Izin':'Kerja'):'',e?.start||'',e?.end||'',e?.break??'',e?hours(e).toFixed(2):'',e?.startLat??'',e?.startLon??'',e?.endLat??'',e?.endLon??'',c?.idn||'',c?.zh||'',c?.py||'',c?.meaning||''])}
  const csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n'),blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=fileName(month,'csv');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
 }
 $('monthPick').addEventListener('change',render);$('rate').addEventListener('input',render);
