@@ -72,7 +72,7 @@ th{color:var(--muted);font-weight:600}
 .rowbtns{display:flex;gap:6px}
 .editbtn{background:transparent;color:var(--blue);border:1px solid var(--blue);padding:7px 10px;font-size:12px}
 .tagnote{display:block;color:var(--muted);font-size:11px;font-weight:400}
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50}
+.edit-shift{border:1px solid var(--line);border-radius:12px;padding:11px;margin:0 0 10px;background:var(--soft)}.edit-shift-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}.edit-shift .grid{gap:8px}.edit-shift .field{margin-bottom:8px}.remove-shift{padding:5px 9px;font-size:12px;background:transparent;color:var(--red);border:1px solid var(--red)}\n.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center;z-index:50}
 .modal.open{display:flex}
 .sheet{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:720px;max-height:92vh;overflow:auto;padding:16px 16px 20px}
 .sheet h2{margin-bottom:6px}
@@ -211,12 +211,9 @@ th{color:var(--muted);font-weight:600}
 <button type="button" class="chip" data-est="izin" onclick="setEditStatus('izin')">Izin</button>
 </div></div>
 <div id="eWork">
-<div class="grid">
-<div class="field"><label for="eStart">Jam masuk</label><input id="eStart" type="time"></div>
-<div class="field"><label for="eEnd">Jam pulang</label><input id="eEnd" type="time"></div>
-</div>
-<div class="field"><label>Istirahat (jam dan menit)</label><div style="display:flex;gap:7px"><input id="eBreakH" type="number" min="0" max="23" aria-label="Jam istirahat"><input id="eBreakM" type="number" min="0" max="59" aria-label="Menit istirahat"></div></div>
-<div class="field"><label for="eCat">Lokasi / jenis pekerjaan</label><select id="eCat"></select></div>
+<div id="eShifts"></div>
+<button type="button" class="secondary" style="width:100%;margin:4px 0 12px" onclick="addEditShift()">+ Tambah shift</button>
+<p class="note">Setiap shift memiliki jam masuk, jam pulang, istirahat, dan lokasi pekerjaan sendiri. Total jam pada tanggal yang sama dijumlahkan otomatis.</p>
 <p class="note" id="eGps"></p>
 </div>
 <p class="err" id="eErr" role="alert"></p>
@@ -421,8 +418,8 @@ function clearForm(){
  syncTimes();renderCategories();
  try{localStorage.removeItem(DKEY)}catch(e){}
 }
-/* Edit / tambah manual (untuk lupa absen) */
-let editId=null,editStatus='work';
+/* Edit / tambah manual dengan beberapa shift dalam satu tanggal */
+let editId=null,editStatus='work',editShiftCount=0;
 const DAYS_ID=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 function dateHint(){
  const v=$('eDate').value;
@@ -433,20 +430,51 @@ function setEditStatus(st){
  $('eWork').style.display=st==='work'?'block':'none';
  document.querySelectorAll('[data-est]').forEach(b=>b.classList.toggle('on',b.dataset.est===st));
 }
+function editCategoryOptions(selected=''){
+ return '<option value="">— pilih —</option>'+categories.map(c=>`<option value="${c.id}" ${selected===c.id?'selected':''}>${c.idn} — ${c.zh}</option>`).join('');
+}
+function addEditShift(values={}){
+ const n=++editShiftCount,box=document.createElement('div');
+ box.className='edit-shift';box.dataset.shift=n;
+ const breakMin=Number(values.break)||0;
+ box.innerHTML=`<div class="edit-shift-head"><span>Shift ${n}</span>${editShiftCount>1?'<button type="button" class="remove-shift" onclick="removeEditShift(this)">Hapus shift</button>':''}</div>
+ <div class="grid">
+  <div class="field"><label>Jam masuk</label><input type="time" class="s-start" value="${values.start||''}"></div>
+  <div class="field"><label>Jam pulang</label><input type="time" class="s-end" value="${values.end||''}"></div>
+ </div>
+ <div class="field"><label>Istirahat (jam dan menit)</label><div style="display:flex;gap:7px"><input type="number" class="s-break-h" min="0" max="23" aria-label="Jam istirahat" value="${Math.floor(breakMin/60)}"><input type="number" class="s-break-m" min="0" max="59" aria-label="Menit istirahat" value="${breakMin%60}"></div></div>
+ <div class="field"><label>Lokasi / jenis pekerjaan</label><select class="s-cat">${editCategoryOptions(values.category||'')}</select></div>`;
+ $('eShifts').appendChild(box);
+ refreshEditShiftLabels();
+}
+function removeEditShift(btn){
+ const boxes=[...document.querySelectorAll('.edit-shift')];
+ if(boxes.length<=1)return;
+ btn.closest('.edit-shift').remove();refreshEditShiftLabels();
+}
+function refreshEditShiftLabels(){
+ const boxes=[...document.querySelectorAll('.edit-shift')];
+ boxes.forEach((box,i)=>{
+  box.querySelector('.edit-shift-head span').textContent='Shift '+(i+1);
+  const btn=box.querySelector('.remove-shift');
+  if(boxes.length>1&&!btn){
+   const b=document.createElement('button');b.type='button';b.className='remove-shift';b.textContent='Hapus shift';b.onclick=function(){removeEditShift(this)};
+   box.querySelector('.edit-shift-head').appendChild(b);
+  }else if(boxes.length===1&&btn)btn.remove();
+ });
+}
 function openEdit(id, presetDate=null){
  const e=id?data.find(x=>x.id===id):null;
- editId=e?e.id:null;
+ editId=e?e.id:null;editShiftCount=0;
  $('eTitle').textContent=e?'Edit absensi':'Tambah absensi manual';
  $('eDate').value=e?e.date:(presetDate||localDate(new Date()));
- $('eStart').value=e&&e.start||'';
- $('eEnd').value=e&&e.end||'';
- const b=e&&e.status==='work'?(Number(e.break)||0):120;
- $('eBreakH').value=Math.floor(b/60);$('eBreakM').value=b%60;
- $('eCat').innerHTML='<option value="">— pilih —</option>'+categories.map(c=>`<option value="${c.id}">${c.idn} — ${c.zh}</option>`).join('');
- $('eCat').value=e&&e.category||'';
- $('eGps').textContent=e&&e.startLat!=null?'Koordinat GPS dari absen asli tetap disimpan.':'Catatan ini tidak punya koordinat GPS.';
+ $('eShifts').innerHTML='';
+ $('eGps').textContent=e&&e.startLat!=null?'Koordinat GPS dari absen asli tetap disimpan.':'Catatan manual tidak memerlukan koordinat GPS.';
  $('eErr').textContent='';
  $('eDelete').style.display=e?'block':'none';
+ if(e&&e.status==='work')addEditShift(e);
+ else addEditShift({break:120});
+ $('eCat')?.removeAttribute('required');
  setEditStatus(e?e.status||'work':'work');dateHint();
  $('editModal').classList.add('open');document.body.style.overflow='hidden';
 }
@@ -456,26 +484,33 @@ function saveEdit(){
  const date=$('eDate').value;
  if(!date)return err('Pilih tanggal terlebih dahulu.');
  const old=editId?data.find(x=>x.id===editId):null;
- let ent;
+ let entries=[];
  if(editStatus==='work'){
-  const start=$('eStart').value,end=$('eEnd').value,bh=Number($('eBreakH').value||0),bm=Number($('eBreakM').value||0),cat=$('eCat').value;
-  if(!start||!end)return err('Isi jam masuk dan jam pulang.');
-  if(start===end)return err('Jam masuk dan jam pulang tidak boleh sama.');
-  if(!cat)return err('Pilih lokasi atau jenis pekerjaan.');
-  if(bh<0||bm<0||bm>59||bh*60+bm>=1440)return err('Durasi istirahat tidak valid.');
-  ent={id:old?old.id:String(Date.now()),date,status:'work',start,end,break:bh*60+bm,category:cat};
-  if(old&&old.status==='work')for(const k of ['startLat','startLon','startAccuracy','endLat','endLon','endAccuracy'])if(old[k]!=null)ent[k]=old[k];
-  if(hours(ent)<=0)return err('Jam kerja bersih harus lebih dari 0. Periksa jam dan istirahat.');
+  const boxes=[...document.querySelectorAll('.edit-shift')];
+  if(!boxes.length)return err('Tambahkan minimal satu shift.');
+  for(let i=0;i<boxes.length;i++){
+   const box=boxes[i],start=box.querySelector('.s-start').value,end=box.querySelector('.s-end').value;
+   const bh=Number(box.querySelector('.s-break-h').value||0),bm=Number(box.querySelector('.s-break-m').value||0),cat=box.querySelector('.s-cat').value;
+   if(!start||!end)return err(`Lengkapi jam masuk dan pulang pada Shift ${i+1}.`);
+   if(start===end)return err(`Jam masuk dan pulang Shift ${i+1} tidak boleh sama.`);
+   if(!cat)return err(`Pilih lokasi atau jenis pekerjaan pada Shift ${i+1}.`);
+   if(bh<0||bm<0||bm>59||bh*60+bm>=1440)return err(`Durasi istirahat Shift ${i+1} tidak valid.`);
+   const ent={id:(i===0&&old)?old.id:String(Date.now()+i)+String(Math.floor(Math.random()*1000)),date,status:'work',start,end,break:bh*60+bm,category:cat};
+   if(i===0&&old&&old.status==='work')for(const k of ['startLat','startLon','startAccuracy','endLat','endLon','endAccuracy'])if(old[k]!=null)ent[k]=old[k];
+   if(hours(ent)<=0)return err(`Jam kerja bersih Shift ${i+1} harus lebih dari 0.`);
+   if(old&&i===0&&old.manual)ent.manual=true;else ent.manual=true;
+   if(old&&i===0&&old.edited)ent.edited=true;
+   entries.push(ent);
+  }
  }else{
-  ent={id:old?old.id:String(Date.now()),date,status:editStatus};
+  entries=[{id:old?old.id:String(Date.now()),date,status:editStatus}];
+  if(old&&old.manual)entries[0].manual=true;else entries[0].manual=true;
  }
- if(old)ent.edited=true;else ent.manual=true;
- if(old&&old.manual){delete ent.edited;ent.manual=true}
  const sameDay=data.filter(x=>x.date===date&&x.id!==editId);
- if(ent.status==='work'&&sameDay.some(x=>x.status==='libur'||x.status==='izin'))return err('Tanggal ini sudah dicatat sebagai libur atau izin. Hapus status tersebut terlebih dahulu.');
- if(ent.status!=='work'&&sameDay.length)return err('Tanggal ini sudah memiliki sesi kerja atau status lain. Hapus catatan pada tanggal tersebut terlebih dahulu.');
+ if(editStatus==='work'&&sameDay.some(x=>x.status==='libur'||x.status==='izin'))return err('Tanggal ini sudah dicatat sebagai libur atau izin. Hapus status tersebut terlebih dahulu.');
+ if(editStatus!=='work'&&sameDay.length)return err('Tanggal ini sudah memiliki sesi kerja atau status lain. Hapus catatan pada tanggal tersebut terlebih dahulu.');
  data=data.filter(x=>x.id!==editId);
- data.push(ent);save();closeEdit();
+ data.push(...entries);save();closeEdit();
  $('monthPick').value=date.slice(0,7);render();
 }
 function deleteFromEdit(){
