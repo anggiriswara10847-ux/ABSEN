@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#14243a">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Absen woii kimak</title>
@@ -72,7 +72,8 @@ th{color:var(--muted);font-weight:600}
 .rowbtns{display:flex;gap:6px}
 .editbtn{background:transparent;color:var(--blue);border:1px solid var(--blue);padding:7px 10px;font-size:12px}
 .tagnote{display:block;color:var(--muted);font-size:11px;font-weight:400}
-.edit-shift{border:1px solid var(--line);border-radius:12px;padding:11px;margin:0 0 10px;background:var(--soft)}.edit-shift-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}.edit-shift .grid{gap:8px}.edit-shift .field{margin-bottom:8px}.remove-shift{padding:5px 9px;font-size:12px;background:transparent;color:var(--red);border:1px solid var(--red)}\n.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center;z-index:9999;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+.edit-shift{border:1px solid var(--line);border-radius:12px;padding:11px;margin:0 0 10px;background:var(--soft)}.edit-shift-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-weight:600}.edit-shift .grid{gap:8px}.edit-shift .field{margin-bottom:8px}.remove-shift{padding:5px 9px;font-size:12px;background:transparent;color:var(--red);border:1px solid var(--red)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:flex-end;justify-content:center;z-index:9999;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .modal.open{display:flex}
 .sheet{position:relative;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:720px;max-height:92vh;max-height:92dvh;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;flex:0 0 auto;padding:16px 16px 24px;margin-top:auto}
 .sheet h2{margin-bottom:6px}
@@ -82,6 +83,20 @@ th{color:var(--muted);font-weight:600}
 @media(min-width:680px){.half{display:grid;grid-template-columns:1fr 1fr;gap:12px}.category-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:679px){.half{display:grid;gap:12px}}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+
+/* Navigasi tab bawah */
+main{grid-template-columns:minmax(0,1fr);padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+.card{min-width:0}
+.tab{display:none;gap:12px;grid-template-columns:minmax(0,1fr);min-width:0}
+.tab.active{display:grid}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:100;display:flex;justify-content:center;gap:6px;background:var(--hd);border-top:1px solid var(--line);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px))}
+.tabbtn{flex:1;max-width:240px;display:flex;flex-direction:column;align-items:center;gap:3px;background:transparent;color:var(--hds);border-radius:12px;padding:8px 6px;font-size:12px}
+.tabbtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbtn.active{color:var(--blue);background:var(--accbg)}
+textarea{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:var(--soft);color:var(--ink);min-height:72px;resize:vertical}
+.fcard{text-align:center;min-height:150px;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:18px;white-space:pre-wrap;overflow-wrap:anywhere}.fcard .q{font-size:22px;font-weight:600}.fcard .a{font-size:19px;color:var(--blue);border-top:1px dashed var(--line);padding-top:12px}
+.rate{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:12px}.rate button{padding:10px 2px;font-size:13px;border:1px solid var(--line);background:var(--soft)}.rate small{display:block;font-weight:400;font-size:11px;color:var(--muted)}
+.crow{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line)}.crow div{min-width:0;font-size:13px;overflow-wrap:anywhere}.crow small{display:block;color:var(--muted)}
 </style>
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('worklog_theme')||'day')}catch(e){document.documentElement.setAttribute('data-theme','day')}</script>
 </head>
@@ -94,7 +109,7 @@ th{color:var(--muted);font-weight:600}
 </button>
 </header>
 <main>
-
+<div class="tab active" id="tab-absen" role="tabpanel">
 <section class="card" id="nameAsk">
 <label for="nm">Nama pekerja (isi sekali untuk bulan <span id="nameMonth"></span>)</label>
 <input id="nm" type="text" maxlength="60" placeholder="Contoh: Budi Santoso" autocomplete="name">
@@ -140,12 +155,6 @@ th{color:var(--muted);font-weight:600}
 <p class="note">Jam masuk dan pulang diisi otomatis saat tombol ditekan. Kamu tetap bisa mengubah jam sebelum menyimpan. GPS hanya diambil saat tombol absensi ditekan, tidak melacak perjalanan.</p>
 </section>
 
-<section class="card" id="missedWarning" style="display:none">
-<h2>Peringatan absensi harian</h2><div id="missedList"></div>
-<p class="note">Tanggal kosong ditampilkan untuk hari Senin–Jumat sejak catatan pertama bulan ini. Hari libur atau izin dapat dicatat secara manual agar tidak muncul lagi sebagai tanggal kosong.</p>
-</section>
-
-<div class="half">
 <section class="card">
 <h2>Ringkasan minggu ini</h2>
 <div class="stats"><div class="stat"><small>Jam pokok tercatat</small><strong id="weekRegular" class="glow">0 / 40</strong></div><div class="stat"><small>Lembur minggu ini</small><strong id="weekOT" class="red glow">0 jam</strong></div></div>
@@ -153,6 +162,8 @@ th{color:var(--muted);font-weight:600}
 <p class="note" style="margin-top:0" id="weekCaption">Target pokok mingguan 40 jam.</p>
 </section>
 
+</div>
+<div class="tab" id="tab-bulanan" role="tabpanel">
 <section class="card">
 <h2>Ringkasan bulan ini</h2>
 <div class="stats">
@@ -163,15 +174,20 @@ th{color:var(--muted);font-weight:600}
 </div>
 <p class="note">Hanya menghitung estimasi uang lembur dari jam lembur. Gaji pokok tidak dihitung. Simulasi lembur memakai kelebihan 40 jam dalam satu minggu; bukan perhitungan resmi penggajian.</p>
 </section>
-</div>
+<section class="card" id="missedWarning" style="display:none">
+<h2>Peringatan absensi harian</h2><div id="missedList"></div>
+<p class="note">Tanggal kosong ditampilkan untuk hari Senin–Jumat sejak catatan pertama bulan ini. Hari libur atau izin dapat dicatat secara manual agar tidak muncul lagi sebagai tanggal kosong.</p>
+</section>
 
 <section class="card">
 <h2>Riwayat absensi</h2>
 <div id="entries"><p class="note">Belum ada absensi.</p></div>
 <div class="actions"><button class="primary" onclick="openEdit()">+ Tambah absensi manual (lupa absen)</button><button class="danger" onclick="deleteAll()">Hapus semua data</button></div>
-<p class="note">Lupa absen? Gunakan peringatan tanggal kosong atau tombol tambah manual. Sesi kerja pada tanggal yang sama dapat dicatat beberapa kali. Catatan yang diubah tangan tidak memakai GPS baru.</p>
+<p class="note">Tekan tombol <b>Edit</b> pada baris riwayat untuk mengubah jam, istirahat, lokasi, atau menambah shift. Lupa absen? Gunakan peringatan tanggal kosong atau tombol tambah manual. Sesi kerja pada tanggal yang sama dapat dicatat beberapa kali. Catatan yang diubah tangan tidak memakai GPS baru.</p>
 </section>
 
+</div>
+<div class="tab" id="tab-backup" role="tabpanel">
 <section class="card" id="backupCard">
 <h2>Backup &amp; pemulihan data</h2>
 <p class="note" style="margin-top:0">Simpan seluruh riwayat, nama pekerja, tema, dan draf absensi ke satu file JSON. Gunakan file tersebut untuk memulihkan data di perangkat atau aplikasi ini.</p>
@@ -198,7 +214,17 @@ th{color:var(--muted);font-weight:600}
 <div class="actions"><button class="primary" onclick="exportExcel()">Ekspor Excel bulan ini (.xls)</button><button class="secondary" onclick="exportCSV()">Ekspor CSV bulan ini</button></div>
 <p class="note">Laporan berisi seluruh tanggal dalam bulan terpilih, nama pekerja, jam masuk/pulang, istirahat, jam kerja bersih, koordinat GPS, kategori pekerjaan, Mandarin, pinyin, arti, serta ringkasan bulanan.</p>
 </section>
+</div>
+<div class="tab" id="tab-latihan" role="tabpanel"><section class="card" id="fcBox"></section></div>
 </main>
+
+<nav class="tabbar" role="tablist" aria-label="Menu utama">
+<button type="button" role="tab" class="tabbtn active" data-tab="absen" onclick="showTab('absen')"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>Absen</span></button>
+<button type="button" role="tab" class="tabbtn" data-tab="bulanan" onclick="showTab('bulanan')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Bulanan</span></button>
+<button type="button" role="tab" class="tabbtn" data-tab="backup" onclick="showTab('backup')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg><span>Backup</span></button>
+<button type="button" role="tab" class="tabbtn" data-tab="latihan" onclick="showTab('latihan')"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="13" rx="2"/><path d="M7 3h10M9 11h6M9 15h4"/></svg><span>Latihan</span></button>
+</nav>
+
 
 <div class="modal" id="editModal" role="dialog" aria-modal="true" aria-labelledby="eTitle" onclick="if(event.target===this)closeEdit()">
 <div class="sheet">
@@ -278,7 +304,7 @@ function editName(){$('nameDone').style.display='none';$('nameAsk').style.displa
 function needName(){
  if(names[curMonth()])return false;
  alert('Isi nama dulu untuk bulan ini. Cukup sekali per bulan.');
- $('nameAsk').scrollIntoView({behavior:'smooth',block:'center'});$('nm').focus();return true;
+ showTab('absen');$('nameAsk').scrollIntoView({behavior:'smooth',block:'center'});$('nm').focus();return true;
 }
 $('nm').addEventListener('keydown',e=>{if(e.key==='Enter')saveName()});
 $('nm').addEventListener('input',()=>{$('nmErr').textContent=''});
@@ -565,7 +591,7 @@ function downloadBlob(blob,name){
 }
 function backupAllData(){
  try{
-  const payload={app:'ABSEN',backupVersion:1,createdAt:new Date().toISOString(),data,names,theme:document.documentElement.getAttribute('data-theme')||'day',draft:localStorage.getItem(DKEY)||null};
+  const payload={app:'ABSEN',backupVersion:1,createdAt:new Date().toISOString(),data,names,cards:fc,theme:document.documentElement.getAttribute('data-theme')||'day',draft:localStorage.getItem(DKEY)||null};
   const stamp=localDate(new Date());
   downloadBlob(new Blob([JSON.stringify(payload,null,2)],{type:'application/json;charset=utf-8'}),`Backup-Absensi-${stamp}.json`);
   $('backupStatus').textContent='Backup dibuat. Pastikan file Backup-Absensi tersimpan di folder Download atau lokasi aman.';
@@ -587,7 +613,9 @@ function restoreAllData(event){
    localStorage.setItem(KEY,JSON.stringify(p.data));localStorage.setItem(NKEY,JSON.stringify(p.names));
    if(p.theme==='day'||p.theme==='night')localStorage.setItem(TKEY,p.theme);
    if(typeof p.draft==='string')localStorage.setItem(DKEY,p.draft);else localStorage.removeItem(DKEY);
-   data=p.data;names=p.names;setTheme(p.theme==='night'?'night':'day');restoreDraft();renderName();renderCategories();syncTimes();render();renderMissedDays();
+   if(p.cards&&Array.isArray(p.cards.decks)&&Array.isArray(p.cards.cards)){fc=p.cards;saveFc();fv='list';fcRender()}
+   data=p.data;names=p.names;setTheme(p.theme==='night'?'night':'day');
+restoreDraft();renderName();renderCategories();syncTimes();render();renderMissedDays();
    $('backupStatus').textContent='Pemulihan berhasil. Data dari file backup sudah dimuat.';
    alert('Pemulihan data berhasil.');
   }catch(err){alert('Tidak dapat memulihkan backup: '+(err.message||'file tidak valid.'));}
@@ -605,6 +633,250 @@ function exportCSV(){
 }
 $('monthPick').addEventListener('change',render);$('rate').addEventListener('input',render);
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
+/* Latihan menghafal (gaya Anki): materi & kartu bisa diedit */
+const CKEY='worklog_cards_v1',NEWLIM=20,DAY=864e5;
+let fc={decks:[],cards:[]};try{const x=JSON.parse(localStorage.getItem(CKEY)||'null');if(x&&Array.isArray(x.decks)&&Array.isArray(x.cards))fc=x}catch(e){}
+function saveFc(){try{localStorage.setItem(CKEY,JSON.stringify(fc))}catch(e){alert('Kartu gagal disimpan. Penyimpanan perangkat penuh?')}}
+const fe=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let _u=0;const uid=()=>Date.now().toString(36)+(++_u).toString(36)+Math.random().toString(36).slice(2,5);
+let fv='list',fd=null,fq=[],fshow=false,fedit=null,fdone=0;
+const fdeck=id=>fc.decks.find(d=>d.id===id);
+function fcStats(id){const n=Date.now(),cs=fc.cards.filter(c=>c.deck===id);return{total:cs.length,nw:cs.filter(c=>!c.seen).length,due:cs.filter(c=>c.seen&&c.due<=n).length}}
+function fcNext(c,r){const e=c.ease||2.5,i=c.ivl||0,p=c.reps||0;
+ if(r===0)return{ivl:0,ease:Math.max(1.3,e-.2),reps:0};
+ if(r===1)return{ivl:Math.max(1,Math.round(i*1.2)),ease:Math.max(1.3,e-.15),reps:p+1};
+ if(r===2)return{ivl:p===0?1:p===1?3:Math.max(1,Math.round(i*e)),ease:e,reps:p+1};
+ return{ivl:p===0?4:Math.max(2,Math.round(Math.max(i,1)*e*1.3)),ease:e+.15,reps:p+1}}
+const fcLabel=n=>n.ivl===0?'10 mnt':n.ivl<30?n.ivl+' hr':Math.round(n.ivl/30)+' bln';
+function fcAddDeck(){const v=$('fcNewDeck').value.trim().slice(0,60);if(!v){$('fcNewDeck').focus();return}fc.decks.push({id:uid(),name:v});saveFc();fcRender()}
+function fcStudy(id){const n=Date.now(),cs=fc.cards.filter(c=>c.deck===id);
+ fq=cs.filter(c=>c.seen&&c.due<=n).sort((a,b)=>a.due-b.due).concat(cs.filter(c=>!c.seen).slice(0,NEWLIM));
+ fd=id;fv='study';fshow=false;fdone=0;fstrokes=[];fcRender()}
+function fcManage(id){fd=id;fv='manage';fedit=null;fcRender()}
+function fcBack(){fv='list';fd=null;fedit=null;fcRender()}
+function fcShow(){fshow=true;fcRender()}
+function fcRate(r){const c=fq[0];if(!c)return;const n=fcNext(c,r);
+ Object.assign(c,{seen:true,ivl:n.ivl,ease:n.ease,reps:n.reps,lapses:(c.lapses||0)+(r===0?1:0),due:r===0?Date.now()+6e5:Date.now()+n.ivl*DAY});
+ saveFc();fq.shift();if(r===0)fq.push(c);fdone++;fshow=false;fstrokes=[];fcRender()}
+function fcSaveCard(){const f=$('fcHz').value.trim(),py=$('fcPy').value.trim(),ar=$('fcAr').value.trim(),b=py?py+' — '+ar:ar;if(!f||!ar){alert('Isi hanzi dan arti kartu.');return}
+ const c=fedit?fc.cards.find(x=>x.id===fedit):null;
+ if(c){c.front=f;c.back=b}else fc.cards.push({id:uid(),deck:fd,front:f,back:b,seen:false,due:0,ivl:0,ease:2.5,reps:0,lapses:0});
+ fedit=null;saveFc();fcRender()}
+function fcEditCard(id){fedit=id;fcRender();$('fcHz').focus()}
+function fcDelCard(id){if(confirm('Hapus kartu ini?')){fc.cards=fc.cards.filter(c=>c.id!==id);if(fedit===id)fedit=null;saveFc();fcRender()}}
+function fcRename(){const v=$('fcDeckName').value.trim().slice(0,60);if(!v)return;fdeck(fd).name=v;saveFc();fcRender()}
+function fcDelDeck(){if(confirm('Hapus materi ini beserta seluruh kartunya?')){fc.cards=fc.cards.filter(c=>c.deck!==fd);fc.decks=fc.decks.filter(d=>d.id!==fd);saveFc();fcBack()}}
+function fcParseCsv(t){t=t.replace(/^\uFEFF/,'');const f=t.split(/\r?\n/)[0]||'',d=f.split(';').length>f.split(',').length?';':',';
+ const rows=[];let r=[],v='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+  else if(c==='"')q=true;
+  else if(c===d){r.push(v);v=''}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(v);rows.push(r);r=[];v=''}
+  else v+=c}
+ if(v||r.length){r.push(v);rows.push(r)}
+ return rows}
+function fcImportCsv(ev){const f=ev.target.files[0];if(!f)return;const rd=new FileReader();
+ rd.onload=()=>{try{const rows=fcParseCsv(String(rd.result||'')).filter(r=>r.some(x=>x.trim()));
+  if(rows.length&&/^(hanzi|depan|front)$/i.test(rows[0][0].trim()))rows.shift();
+  const have=new Set(fc.cards.filter(c=>c.deck===fd).map(c=>c.front));let n=0;
+  rows.forEach(r=>{const h=(r[0]||'').trim(),py=r.length>=3?(r[1]||'').trim():'',ar=(r.length>=3?r.slice(2).join(', '):(r[1]||'')).trim();
+   if(!h||!ar||have.has(h))return;have.add(h);
+   fc.cards.push({id:uid(),deck:fd,front:h,back:py?py+' — '+ar:ar,seen:false,due:0,ivl:0,ease:2.5,reps:0,lapses:0});n++});
+  saveFc();fcRender();alert(n?`Berhasil mengimpor ${n} kartu.`:'Tidak ada kartu baru. Periksa format: hanzi, pinyin, arti.')}
+  catch(e){alert('File CSV tidak bisa dibaca.')}finally{ev.target.value=''}};
+ rd.onerror=()=>alert('File tidak bisa dibaca.');rd.readAsText(f,'utf-8')}
+function fcCsvTemplate(){downloadBlob(new Blob(['\ufeffhanzi,pinyin,arti\n苹果,píngguǒ,apel\n水,shuǐ,air\n'],{type:'text/csv;charset=utf-8'}),'contoh-kartu.csv')}
+const SONG='情非得已 (Qing Fei De Yi)';
+let fauto=false;try{fauto=localStorage.getItem('worklog_fc_auto')==='1'}catch(e){}
+function fcAuto(v){fauto=v;try{localStorage.setItem('worklog_fc_auto',v?'1':'0')}catch(e){}}
+function fcSay(id){const c=fc.cards.find(x=>x.id===id);if(!c)return;const z=c.front.match(/[\u4e00-\u9fff，。？！、]+/g);if(!z)return;
+ if(!('speechSynthesis' in window)){alert('Suara tidak didukung di perangkat ini. Pasang Google Text-to-Speech dan unduh bahasa Mandarin.');return}
+ speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(z.join(''));u.lang='zh-CN';u.rate=.8;
+ const v=speechSynthesis.getVoices().find(x=>/^zh[-_]CN/i.test(x.lang));if(v)u.voice=v;speechSynthesis.speak(u)}
+let fstrokes=[],fghost=true,fcur=null;
+try{fghost=localStorage.getItem('worklog_fc_ghost')!=='0'}catch(e){}
+function fcPadDraw(){const cv=$('fcPad'),c=fq[0];if(!cv||!c)return;const ch=c.front.match(/[\u4e00-\u9fff]/g)||[],n=Math.max(ch.length,1),cols=Math.min(n,2),rows=Math.ceil(n/cols),S=240;
+ cv.width=cols*S;cv.height=rows*S;cv.style.maxWidth=cols*340+'px';const g=cv.getContext('2d'),st=getComputedStyle(document.documentElement),ink=st.getPropertyValue('--ink').trim()||'#000',ln=st.getPropertyValue('--muted').trim()||'#888';
+ g.strokeStyle=ln;g.lineWidth=2;
+ for(let r=0;r<rows;r++)for(let k=0;k<cols;k++){const x=k*S,y=r*S;g.setLineDash([]);g.strokeRect(x+.5,y+.5,S-1,S-1);g.setLineDash([8,8]);g.beginPath();g.moveTo(x+S/2,y);g.lineTo(x+S/2,y+S);g.moveTo(x,y+S/2);g.lineTo(x+S,y+S/2);g.stroke()}
+ g.setLineDash([]);
+ if(fghost){g.fillStyle=ln;g.globalAlpha=.35;g.font=`${S*.78}px "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;g.textAlign='center';g.textBaseline='middle';ch.forEach((t,i)=>g.fillText(t,(i%cols)*S+S/2,Math.floor(i/cols)*S+S/2+4));g.globalAlpha=1}
+ g.strokeStyle=ink;g.lineWidth=9;g.lineCap='round';g.lineJoin='round';
+ fstrokes.forEach(s=>{g.beginPath();s.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));if(s.length===1)g.lineTo(s[0][0]+.1,s[0][1]);g.stroke()})}
+function fcPadInit(){const cv=$('fcPad');if(!cv)return;fcPadDraw();
+ const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]};
+ cv.onpointerdown=e=>{e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}fcur=[pt(e)];fstrokes.push(fcur);fcPadDraw()};
+ cv.onpointermove=e=>{if(!fcur)return;fcur.push(pt(e));fcPadDraw()};
+ cv.onpointerup=cv.onpointercancel=()=>{fcur=null}}
+function fcUndo(){fstrokes.pop();fcPadDraw()}
+function fcClear(){fstrokes=[];fcPadDraw()}
+function fcGhost(v){fghost=v;try{localStorage.setItem('worklog_fc_ghost',v?'1':'0')}catch(e){}fcPadDraw()}
+function fcSplit(b){b=String(b);const i=b.indexOf(' — ');return i<0?['',b]:[b.slice(0,i),b.slice(i+3)]}
+function fcBackHtml(b){return `<div class="a"><div style="font-size:18px;color:var(--ink)">${fe(fcSplit(b)[1])}</div></div>`}
+const PRESET={
+'情非得已 (Qing Fei De Yi)':`情非得已 | qíng fēi dé yǐ — terpaksa; tidak kuasa menahan perasaan (judul lagu)
+庾澄庆 | Yǔ Chéngqìng — Harlem Yu, penyanyi lagu ini
+情 | qíng — perasaan, cinta
+非 | fēi — bukan, tidak
+得 | dé — dapat, memperoleh
+已 | yǐ — sudah; berhenti
+不得已 | bù dé yǐ — terpaksa, tidak ada pilihan
+情不自禁 | qíng bù zì jīn — tidak tahan oleh perasaan sendiri
+爱 | ài — cinta; mencintai
+喜欢 | xǐhuan — suka
+想 | xiǎng — rindu; ingin; berpikir
+想念 | xiǎngniàn — merindukan
+心 | xīn — hati
+梦 | mèng — mimpi
+夜晚 | yèwǎn — malam
+离开 | líkāi — pergi; meninggalkan
+等 | děng — menunggu
+我爱你 | wǒ ài nǐ — saya cinta kamu
+我想你 | wǒ xiǎng nǐ — saya rindu kamu
+对不起 | duìbuqǐ — maaf
+谢谢你 | xièxie nǐ — terima kasih`,
+
+'Buah & Kebun':`鹿野凤梨 | Lùyě fènglí — Nanas Luye
+初鹿凤梨 | Chūlù fènglí — Nanas Chulu
+Fatboy凤梨 | Fatboy fènglí — Nanas Fatboy
+初鹿牧场凤梨 | Chūlù mùchǎng fènglí — Nanas Chulu Munchang
+Tamu释迦 | Tamu shìjiā — Srikaya Tamu
+下方百香果园 | Xiàfāng bǎixiāngguǒyuán — Kebun markisa bawah
+太平百香果园 | Tàipíng bǎixiāngguǒyuán — Kebun markisa Taiping
+初鹿木瓜 | Chūlù mùguā — Pepaya Chulu
+凤梨 | fènglí — nanas
+释迦 | shìjiā — srikaya
+百香果 | bǎixiāngguǒ — markisa
+木瓜 | mùguā — pepaya
+芒果 | mángguǒ — mangga
+香蕉 | xiāngjiāo — pisang
+芭乐 | bālè — jambu biji
+火龙果 | huǒlóngguǒ — buah naga
+果园 | guǒyuán — kebun buah
+工厂 | gōngchǎng — pabrik
+果树 | guǒshù — pohon buah
+叶子 | yèzi — daun
+花 | huā — bunga
+成熟 | chéngshú — matang
+还没熟 | hái méi shú — belum matang
+烂掉 | làn diào — busuk
+虫 | chóng — serangga / ulat
+农药 | nóngyào — pestisida
+肥料 | féiliào — pupuk
+水 | shuǐ — air
+土 | tǔ — tanah
+草 | cǎo — rumput`,
+'Alat & Pekerjaan':`剪刀 | jiǎndāo — gunting
+修枝剪 | xiūzhī jiǎn — gunting pangkas
+篮子 | lánzi — keranjang
+箱子 | xiāngzi — kotak / peti
+推车 | tuīchē — gerobak dorong
+梯子 | tīzi — tangga
+铲子 | chǎnzi — sekop
+锄头 | chútou — cangkul
+水管 | shuǐguǎn — selang air
+手套 | shǒutào — sarung tangan
+雨鞋 | yǔxié — sepatu bot
+帽子 | màozi — topi
+采收 | cǎishōu — panen
+摘 | zhāi — memetik
+剪 | jiǎn — memotong (dengan gunting)
+搬 | bān — mengangkat / memindahkan
+装箱 | zhuāngxiāng — memasukkan ke kotak
+包装 | bāozhuāng — mengemas
+分级 | fēnjí — menyortir berdasarkan ukuran / kualitas
+称重 | chēngzhòng — menimbang
+浇水 | jiāoshuǐ — menyiram
+施肥 | shīféi — memupuk
+除草 | chúcǎo — menyiangi rumput
+打药 | dǎyào — menyemprot pestisida
+种 | zhòng — menanam
+洗 | xǐ — mencuci
+打扫 | dǎsǎo — membersihkan`,
+'Perintah Bos':`快一点 | kuài yìdiǎn — lebih cepat
+慢一点 | màn yìdiǎn — pelan-pelan
+小心 | xiǎoxīn — hati-hati
+危险 | wēixiǎn — bahaya
+等一下 | děng yíxià — tunggu sebentar
+过来 | guòlái — kemari
+去那边 | qù nàbiān — pergi ke sana
+这个 | zhège — ini
+那个 | nàge — itu
+好了吗？ | hǎo le ma — sudah siap / selesai?
+做好了 | zuò hǎo le — sudah selesai dikerjakan
+还没 | hái méi — belum
+再一次 | zài yí cì — sekali lagi
+你听得懂吗？ | nǐ tīng de dǒng ma — apakah kamu mengerti?
+我听不懂 | wǒ tīng bù dǒng — saya tidak mengerti
+请再说一次 | qǐng zài shuō yí cì — tolong ulangi sekali lagi
+我不会 | wǒ bú huì — saya tidak bisa
+我知道了 | wǒ zhīdào le — saya sudah mengerti
+可以 | kěyǐ — boleh / bisa
+不可以 | bù kěyǐ — tidak boleh
+没问题 | méi wèntí — tidak masalah
+休息 | xiūxi — istirahat
+吃饭 | chīfàn — makan`,
+'Kerja & Gaji':`上班 | shàngbān — masuk kerja
+下班 | xiàbān — pulang kerja
+加班 | jiābān — lembur
+请假 | qǐngjià — izin / cuti
+放假 | fàngjià — libur
+生病 | shēngbìng — sakit
+薪水 | xīnshuǐ — gaji
+加班费 | jiābānfèi — uang lembur
+工时 | gōngshí — jam kerja
+老板 | lǎobǎn — bos
+同事 | tóngshì — rekan kerja
+医生 | yīshēng — dokter
+医院 | yīyuàn — rumah sakit
+头痛 | tóutòng — sakit kepala
+肚子痛 | dùzi tòng — sakit perut
+我要请假 | wǒ yào qǐngjià — saya mau izin
+我不舒服 | wǒ bù shūfu — saya tidak enak badan
+几点 | jǐ diǎn — jam berapa
+今天几点下班？ | jīntiān jǐ diǎn xiàbān — jam berapa pulang hari ini?
+今天 | jīntiān — hari ini
+明天 | míngtiān — besok
+昨天 | zuótiān — kemarin`};
+function fcPreset(){let nd=0,nc=0;
+ for(const [name,txt] of Object.entries(PRESET)){
+  let d=fc.decks.find(x=>x.name===name);if(!d){d={id:uid(),name};name===SONG?fc.decks.unshift(d):fc.decks.push(d);nd++}
+  const have=new Set(fc.cards.filter(c=>c.deck===d.id).map(c=>c.front));
+  txt.split('\n').forEach(l=>{const i=l.indexOf('|');if(i<1)return;const f=l.slice(0,i).trim(),b=l.slice(i+1).trim();
+   if(!f||!b||have.has(f))return;have.add(f);
+   fc.cards.push({id:uid(),deck:d.id,front:f,back:b,seen:false,due:0,ivl:0,ease:2.5,reps:0,lapses:0});nc++})}
+ saveFc();fcRender();alert(nc?`Berhasil menambah ${nc} kartu di ${nd} materi baru.`:'Semua kartu bawaan sudah ada.')}
+function fcRender(){const box=$('fcBox');if(!box)return;let h='';
+ if(fv==='list'){
+  h='<h2>Latihan menghafal</h2>'+(fc.decks.length?fc.decks.map(d=>{const t=fcStats(d.id);
+   return `<div class="edit-shift"><div class="edit-shift-head"><span>${fe(d.name)}</span></div><p class="note" style="margin:0 0 8px">Baru ${t.nw} · Ulang ${t.due} · Total ${t.total}</p><div class="actions" style="margin:0"><button type="button" class="primary" onclick="fcStudy('${d.id}')">Belajar</button><button type="button" class="secondary" onclick="fcManage('${d.id}')">Kelola kartu</button></div></div>`}).join(''):'<p class="note">Belum ada materi. Buat materi pertama di bawah.</p>')+
+  '<div class="field" style="margin-top:12px"><label for="fcNewDeck">Materi baru</label><input id="fcNewDeck" maxlength="60" placeholder="Contoh: Kosakata Mandarin kebun"></div><div class="actions"><button type="button" class="primary" onclick="fcAddDeck()">+ Tambah materi</button><button type="button" class="secondary" onclick="fcPreset()">Impor paket materi bawaan</button></div><p class="note">Kartu yang dijawab Lagi muncul lagi dalam 10 menit; Sulit/Baik/Mudah dijadwalkan ulang dengan jarak hari yang makin panjang (ala Anki). Maksimal 20 kartu baru per sesi.</p>';
+ }else if(fv==='study'){
+  const c=fq[0];h=`<div class="actions" style="margin:0 0 10px"><button type="button" class="secondary" onclick="fcBack()">← Kembali</button></div><h2>${fe(fdeck(fd)?.name)}</h2>`;
+  if(!c)h+=`<div class="stat fcard"><div class="q">Selesai 🎉</div><div class="note">${fdone} kartu dipelajari. Tidak ada kartu lain untuk sekarang.</div></div>`;
+  else{h+=`<p class="note" style="margin:0 0 8px">Sisa ${fq.length} kartu</p><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" style="width:auto" ${fauto?'checked':''} onchange="fcAuto(this.checked)">Putar suara otomatis</label><div class="stat fcard"><div class="q">${fe(c.front)}</div><div style="font-size:19px;color:var(--blue)">${fe(fcSplit(c.back)[0])}</div><button type="button" class="secondary" style="align-self:center" onclick="fcSay('${c.id}')">🔊 Putar suara</button>${fshow?`${fcBackHtml(c.back)}`:''}</div>`;
+   h+=fshow?'<div class="rate">'+['Lagi','Sulit','Baik','Mudah'].map((t,i)=>`<button type="button" onclick="fcRate(${i})">${t}<small>${fcLabel(fcNext(c,i))}</small></button>`).join('')+'</div>':'<div class="actions"><button type="button" class="primary" onclick="fcShow()">Tampilkan jawaban</button></div>';
+   h+='<div style="margin-top:16px"><span class="lb">Latihan menulis</span><canvas id="fcPad" style="width:100%;height:auto;display:block;margin:0 auto;border:1px solid var(--line);border-radius:12px;background:var(--soft);touch-action:none"></canvas></div><div class="actions"><button type="button" class="secondary" onclick="fcUndo()">Urungkan</button><button type="button" class="secondary" onclick="fcClear()">Hapus tulisan</button></div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" style="width:auto" '+(fghost?'checked':'')+' onchange="fcGhost(this.checked)">Tampilkan contoh hanzi (jiplak)</label>'}
+ }else{
+  const d=fdeck(fd),e=fedit?fc.cards.find(x=>x.id===fedit):null,cs=fc.cards.filter(c=>c.deck===fd);
+  h=`<div class="actions" style="margin:0 0 10px"><button type="button" class="secondary" onclick="fcBack()">← Kembali</button></div><h2>Kelola materi</h2><div class="field"><label for="fcDeckName">Nama materi</label><input id="fcDeckName" maxlength="60" value="${fe(d?.name)}"></div><div class="actions"><button type="button" class="secondary" onclick="fcRename()">Simpan nama</button><button type="button" class="danger" onclick="fcDelDeck()">Hapus materi</button></div>
+  <h2 style="margin-top:18px">${e?'Edit kartu':'Tambah kartu'}</h2><div class="field"><label for="fcHz">Hanzi (depan)</label><input id="fcHz" value="${fe(e?.front)}"></div><div class="field" style="margin-top:10px"><label for="fcPy">Pinyin (depan)</label><input id="fcPy" value="${fe(fcSplit(e?.back||'')[0])}"></div><div class="field" style="margin-top:10px"><label for="fcAr">Arti (belakang, dibuka setelah jawaban)</label><input id="fcAr" value="${fe(e?fcSplit(e.back)[1]:'')}"></div><div class="actions"><button type="button" class="primary" onclick="fcSaveCard()">${e?'Simpan perubahan':'Tambah kartu'}</button>${e?'<button type="button" class="secondary" onclick="fcManage(fd)">Batal</button>':''}</div>
+  <h2 style="margin-top:18px">Impor dari CSV</h2><p class="note" style="margin-top:0">Kolom: hanzi, pinyin, arti. Baris judul boleh ada. Simpan sebagai CSV UTF-8.</p><div class="actions"><button type="button" class="secondary" onclick="$('fcCsv').click()">Pilih file CSV</button><button type="button" class="secondary" onclick="fcCsvTemplate()">Unduh contoh CSV</button></div><input id="fcCsv" type="file" accept=".csv,text/csv,text/plain" style="display:none" onchange="fcImportCsv(event)">
+  <h2 style="margin-top:18px">Kartu (${cs.length})</h2>`+(cs.length?cs.map(c=>`<div class="crow"><div><b>${fe(c.front)}</b><small>${fe(c.back)}</small></div><div class="rowbtns"><button type="button" class="secondary" onclick="fcSay('${c.id}')" aria-label="Putar suara">🔊</button><button type="button" class="editbtn" onclick="fcEditCard('${c.id}')">Edit</button><button type="button" class="danger" onclick="fcDelCard('${c.id}')">Hapus</button></div></div>`).join(''):'<p class="note">Belum ada kartu.</p>');
+ }
+ box.innerHTML=h;if(fv==='study')fcPadInit();if(fv==='study'&&fauto&&!fshow&&fq[0])setTimeout(()=>fcSay(fq[0].id),150)}
+fcRender();
+/* Navigasi tab */
+const TABKEY='worklog_tab_v1';
+function showTab(t){
+ if(!$('tab-'+t))t='absen';
+ document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.id==='tab-'+t));
+ document.querySelectorAll('.tabbtn').forEach(b=>{const on=b.dataset.tab===t;b.classList.toggle('active',on);b.setAttribute('aria-selected',on)});
+ try{localStorage.setItem(TABKEY,t)}catch(e){}
+ window.scrollTo(0,0);
+}
+try{showTab(localStorage.getItem(TABKEY)||'absen')}catch(e){showTab('absen')}
 restoreDraft();renderName();renderCategories();syncTimes();render();
 if('serviceWorker' in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
