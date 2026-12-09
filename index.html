@@ -433,11 +433,11 @@ function setEditStatus(st){
  $('eWork').style.display=st==='work'?'block':'none';
  document.querySelectorAll('[data-est]').forEach(b=>b.classList.toggle('on',b.dataset.est===st));
 }
-function openEdit(id){
+function openEdit(id, presetDate=null){
  const e=id?data.find(x=>x.id===id):null;
  editId=e?e.id:null;
  $('eTitle').textContent=e?'Edit absensi':'Tambah absensi manual';
- $('eDate').value=e?e.date:(dateForNew||localDate(new Date()));
+ $('eDate').value=e?e.date:(presetDate||localDate(new Date()));
  $('eStart').value=e&&e.start||'';
  $('eEnd').value=e&&e.end||'';
  const b=e&&e.status==='work'?(Number(e.break)||0):120;
